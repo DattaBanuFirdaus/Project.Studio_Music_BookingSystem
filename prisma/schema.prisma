@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  E_WALLET
+  CASH
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  bookings  Booking[]
+
+  @@map("users")
+}
+
+model Studio {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  imageUrl    String?  @map("image_url")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  packages    Package[]
+  facilities  Facility[]
+  bookings    Booking[]
+
+  @@map("studios")
+}
+
+model Package {
+  id        String   @id @default(uuid())
+  studioId  String   @map("studio_id")
+  name      String
+  duration  Int
+  price     Int
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  studio    Studio   @relation(fields: [studioId], references: [id])
+  bookings  Booking[]
+
+  @@map("packages")
+}
+
+model Facility {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  studios   Studio[]
+
+  @@map("facilities")
+}
+
+model Booking {
+  id               String        @id @default(uuid())
+  userId           String        @map("user_id")
+  studioId         String        @map("studio_id")
+  packageId        String        @map("package_id")
+  startTime        DateTime      @map("start_time")
+  endTime          DateTime      @map("end_time")
+  priceSnapshot    Int            @map("price_snapshot")
+  durationSnapshot Int            @map("duration_snapshot")
+  status           BookingStatus @default(PENDING)
+  expiresAt        DateTime?      @map("expires_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  user             User           @relation(fields: [userId], references: [id])
+  studio           Studio         @relation(fields: [studioId], references: [id])
+  package           Package        @relation(fields: [packageId], references: [id])
+  billing           Billing?
+
+  @@map("bookings")
+}
+
+model Billing {
+  id          String   @id @default(uuid())
+  bookingId   String   @unique @map("booking_id")
+  amount      Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  payments    Payment[]
+
+  @@map("billings")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  billingId     String        @map("billing_id")
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  proofUrl      String?       @map("proof_url")
+  verifiedAt    DateTime?     @map("verified_at")
+  rejectionNote String?       @map("rejection_note")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  billing       Billing       @relation(fields: [billingId], references: [id])
+
+  @@map("payments")
+}
